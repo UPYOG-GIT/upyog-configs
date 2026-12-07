@@ -5,26 +5,62 @@ ReportDefinitions:
   version: 1.0.0
   moduleName: rainmaker-obps
   sourceColumns:
-  - name: name
+  - name: S No.
+    label: S No.
+    type: string
+    source: obps
+  - name:  ULB Tenant Id
+    label: ULB Tenant Id
+    type: string
+    source: obps
+  - name:  LTP Type (Trade Type)
+    label: LTP Type (Trade Type)
+    type: string
+    source: obps
+  - name:  Issued / Registration Date
+    label: Issued / Registration Date
+    type: date
+    source: obps
+  - name:  Validity Start Date
+    label: Validity Start Date
+    type: date
+    source: obps
+  - name:  Validity End Date
+    label: Validity End Date
+    type: date
+    source: obps
+  - name: Applicant Name
     label: Architect Name
     type: string
     source: obps
-  - name: mobilenumber
-    label: Contact No
+  - name:  Gender
+    label: Gender
     type: string
     source: obps
-  - name: emailid
+  - name: Mobile Number
+    label: Mobile Number
+    type: string
+    source: obps
+  - name: Email Id
     label: Email Id
     type: string
     source: obps
-  - name: validity
-    label: Validity
+  - name: Pincode
+    label: Pincode
     type: string
     source: obps
-  - name: Designation
-    label: Designation
+  - name: City
+    label: City
     type: string
     source: obps 
+  - name: Permanent Address
+    label: Permanent Address
+    type: string
+    source: obps
+  - name: Correspondence Address
+    label: Correspondence Address
+    type: string
+    source: obps
   searchParams:
   - name: ulb
     label: ULB
@@ -34,7 +70,7 @@ ReportDefinitions:
     wrapper: true
     isMandatory: false
     disabled: true
-    searchClause: and usr.tenantid=$ulb
+    searchClause: and u.tenantid=$ulb
   query: SELECT DISTINCT row_number() OVER (ORDER BY tl.tenantid DESC, u.name, tl.id) AS "S No.",tl.tenantid AS "ULB Tenant Id",'Architect' AS "LTP Type (Trade Type)",
         CASE WHEN tl.issueddate IS NOT NULL THEN
             (to_timestamp(tl.issueddate / 1000.0)
