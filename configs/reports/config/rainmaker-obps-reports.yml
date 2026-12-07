@@ -5,26 +5,62 @@ ReportDefinitions:
   version: 1.0.0
   moduleName: rainmaker-obps
   sourceColumns:
-  - name: name
+  - name: S No.
+    label: S No.
+    type: string
+    source: obps
+  - name:  ULB Tenant Id
+    label: ULB Tenant Id
+    type: string
+    source: obps
+  - name:  LTP Type (Trade Type)
+    label: LTP Type (Trade Type)
+    type: string
+    source: obps
+  - name:  Issued / Registration Date
+    label: Issued / Registration Date
+    type: date
+    source: obps
+  - name:  Validity Start Date
+    label: Validity Start Date
+    type: date
+    source: obps
+  - name:  Validity End Date
+    label: Validity End Date
+    type: date
+    source: obps
+  - name: Applicant Name
     label: Architect Name
     type: string
     source: obps
-  - name: mobilenumber
-    label: Contact No
+  - name:  Gender
+    label: Gender
     type: string
     source: obps
-  - name: emailid
+  - name: Mobile Number
+    label: Mobile Number
+    type: string
+    source: obps
+  - name: Email Id
     label: Email Id
     type: string
     source: obps
-  - name: validity
-    label: Validity
+  - name: Pincode
+    label: Pincode
     type: string
     source: obps
-  - name: Designation
-    label: Designation
+  - name: City
+    label: City
     type: string
     source: obps 
+  - name: Permanent Address
+    label: Permanent Address
+    type: string
+    source: obps
+  - name: Correspondence Address
+    label: Correspondence Address
+    type: string
+    source: obps
   searchParams:
   - name: ulb
     label: ULB
@@ -34,16 +70,62 @@ ReportDefinitions:
     wrapper: true
     isMandatory: false
     disabled: true
-    searchClause: and usr.tenantid=$ulb
-  query: select Distinct(usr.name) as name,usr.tenantid,usr.mobilenumber as mobilenumber,usr.emailid as emailid,TO_CHAR(usr.validitydate, 'DD/MM/YYYY') AS validity,
-        CASE
-         WHEN rolev1.role_code='BPA_ARCHITECT' THEN 'Architect'
-         WHEN rolev1.role_code='BPA_SUPERVISOR' THEN 'Supervisor'
-         WHEN rolev1.role_code='BPA_STRUCTURALENGINEER' THEN 'Structural Engineer'
-         WHEN rolev1.role_code='BPA_BUILDER' THEN 'Builder'
-         WHEN rolev1.role_code='BPA_ENGINEER' THEN 'Engineer'
-         END AS Designation from eg_user usr inner join eg_userrole_v1 rolev1 on usr.id=rolev1.user_id where rolev1.role_code in ('BPA_ARCHITECT','BPA_SUPERVISOR','BPA_STRUCTURALENGINEER','BPA_BUILDER','BPA_ENGINEER')
- 
+    searchClause: and u.tenantid=$ulb
+  query: SELECT DISTINCT row_number() OVER (ORDER BY tl.tenantid DESC, u.name, tl.id) AS "S No.",tl.tenantid AS "ULB Tenant Id",'Architect' AS "LTP Type (Trade Type)",
+        CASE WHEN tl.issueddate IS NOT NULL THEN
+            (to_timestamp(tl.issueddate / 1000.0)
+                AT TIME ZONE 'Asia/Kolkata')::date
+        END AS "Issued / Registration Date",
+        CASE WHEN tl.validfrom IS NOT NULL THEN
+            (to_timestamp(tl.validfrom / 1000.0)
+                AT TIME ZONE 'Asia/Kolkata')::date
+        END AS "Validity Start Date",
+        CASE WHEN tl.validto IS NOT NULL THEN
+            (to_timestamp(tl.validto / 1000.0)
+                AT TIME ZONE 'Asia/Kolkata')::date
+        END AS "Validity End Date",
+        u.name AS "Applicant Name",
+        CASE u.gender
+            WHEN 1 THEN 'FEMALE'
+            WHEN 2 THEN 'MALE'
+            WHEN 3 THEN 'OTHERS'
+            WHEN 4 THEN 'TRANSGENDER'
+        END AS "Gender",
+        u.mobilenumber AS "Mobile Number",
+        u.emailid AS "Email Id",
+        ua.pincode as "Pincode",
+        ua.city as "City",
+        MAX(CASE WHEN UPPER(ua.type) = 'PERMANENT'
+            THEN concat_ws(', ', ua.address, ua.city, ua.pincode)
+        END) AS "Permanent Address",
+        MAX(CASE WHEN UPPER(ua.type) = 'CORRESPONDENCE'
+            THEN concat_ws(', ', ua.address, ua.city, ua.pincode)
+        END) AS "Correspondence Address"
+        FROM eg_tl_tradelicense tl
+        INNER JOIN eg_tl_tradelicensedetail tld
+            ON tld.tradelicenseid = tl.id
+        INNER JOIN eg_tl_owner owner
+            ON owner.tradelicensedetailid = tld.id
+        INNER JOIN eg_user u
+            ON u.uuid = owner.id
+        INNER JOIN eg_userrole_v1 ur
+            ON ur.user_id = u.id
+          AND ur.role_code = 'BPA_ARCHITECT'
+        LEFT JOIN eg_tl_tradeunit tu
+            ON tu.tradelicensedetailid = tld.id
+        LEFT JOIN eg_tl_institution inst
+            ON inst.id = owner.institutionid
+          AND inst.tradelicensedetailid = tld.id
+        LEFT JOIN eg_user_address ua
+            ON ua.userid = u.id
+          AND ua.tenantid = u.tenantid
+        where tl.status ='APPROVED' 
+        GROUP BY
+            tl.id, tl.tenantid,tu.tradetype, tld.additionaldetail,
+            tl.issueddate, tl.validfrom, tl.validto,
+            u.name, u.gender, u.mobilenumber, u.emailid,ua.pincode,ua.city
+        ORDER BY tl.tenantid DESC, u.name;
+
 - reportName: ApplicationStatusReport
   decryptionPathId: ApplicationStatusReport
   summary: Fetches application data based on provided search parameters
